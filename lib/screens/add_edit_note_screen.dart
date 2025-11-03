@@ -22,12 +22,15 @@ class _AddEditNoteScreenState extends State<AddEditNoteScreen> {
   String? _imagePath;
   String _previousText = '';
 
+  // Remove priority-related variables
+
   final List<String> _labels = [
     'Umum',
     'Pekerjaan',
     'Pribadi',
     'Belanja',
-    'Kesehatan'
+    'Kesehatan',
+    'Prioritas'
   ];
   final Map<String, Color> _colors = {
     '#2196F3': Colors.blue,
@@ -92,8 +95,12 @@ class _AddEditNoteScreenState extends State<AddEditNoteScreen> {
 
   void _saveNote() {
     if (_formKey.currentState!.validate()) {
+      final title = _titleController.text.trim().isEmpty
+          ? 'Catatan tanpa nama'
+          : _titleController.text.trim();
+
       final result = {
-        'title': _titleController.text.trim(),
+        'title': title,
         'description': _descriptionController.text.trim(),
         'label': _selectedLabel,
         'color': _selectedColor,
@@ -214,8 +221,19 @@ class _AddEditNoteScreenState extends State<AddEditNoteScreen> {
     final isEditing = widget.note != null;
 
     return Scaffold(
+      backgroundColor: const Color(0xFFF8FBFB),
       appBar: AppBar(
-        title: Text(isEditing ? 'Edit Catatan' : 'Tambah Catatan'),
+        title: Text(
+          isEditing ? 'Edit Catatan' : 'Tambah Catatan',
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        backgroundColor: const Color(0xFFF8FBFB),
+        foregroundColor: Colors.black,
+        elevation: 0,
+        toolbarHeight: 60,
         actions: [
           IconButton(
             icon: const Icon(Icons.save),
@@ -224,232 +242,261 @@ class _AddEditNoteScreenState extends State<AddEditNoteScreen> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              // Title Field
-              TextFormField(
-                controller: _titleController,
-                decoration: const InputDecoration(
-                  labelText: 'Judul *',
-                  border: OutlineInputBorder(),
-                  hintText: 'Masukkan judul catatan',
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Judul tidak boleh kosong';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Description Field with Formatting Toolbar
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Formatting Toolbar
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        const Text(
-                          'Format: ',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: Colors.grey,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        _buildFormatButton(
-                          icon: Icons.check_box_outline_blank,
-                          tooltip: 'Tambah Checklist',
-                          onPressed: () => _addChecklistItem(false),
-                        ),
-                        const SizedBox(width: 4),
-                        _buildFormatButton(
-                          icon: Icons.check_box,
-                          tooltip: 'Tambah Checklist Tercentang',
-                          onPressed: () => _addChecklistItem(true),
-                        ),
-                        const SizedBox(width: 4),
-                        _buildFormatButton(
-                          icon: Icons.format_list_numbered,
-                          tooltip: 'Tambah Numbered List',
-                          onPressed: _addNumberedItem,
-                        ),
-                        const SizedBox(width: 4),
-                        _buildFormatButton(
-                          icon: Icons.toggle_on,
-                          tooltip: 'Toggle Checklist',
-                          onPressed: _toggleChecklistItem,
-                        ),
-                      ],
-                    ),
-                  ),
-                  // Description TextFormField
-                  TextFormField(
-                    controller: _descriptionController,
-                    decoration: const InputDecoration(
-                      labelText: 'Deskripsi *',
-                      border: OutlineInputBorder(),
-                      hintText:
-                          'Masukkan deskripsi catatan\n\nContoh penggunaan:\n☐ Item checklist\n☑️ Item selesai\n1. Item bernomor\n2. Item kedua\n\nTekan Enter pada item numbered/checklist untuk melanjutkan otomatis!',
-                      alignLabelWithHint: true,
-                    ),
-                    maxLines: 8,
-                    onChanged: _handleTextChange,
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'Deskripsi tidak boleh kosong';
-                      }
-                      return null;
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Label Selection
-              DropdownButtonFormField<String>(
-                value: _selectedLabel,
-                decoration: const InputDecoration(
-                  labelText: 'Label',
-                  border: OutlineInputBorder(),
-                ),
-                items: _labels.map((String label) {
-                  return DropdownMenuItem<String>(
-                    value: label,
-                    child: Text(label),
-                  );
-                }).toList(),
-                onChanged: (String? newValue) {
-                  setState(() {
-                    _selectedLabel = newValue!;
-                  });
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Color Selection
-              DropdownButtonFormField<String>(
-                value: _selectedColor,
-                decoration: const InputDecoration(
-                  labelText: 'Warna',
-                  border: OutlineInputBorder(),
-                ),
-                items: _colors.entries.map((entry) {
-                  return DropdownMenuItem<String>(
-                    value: entry.key,
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 20,
-                          height: 20,
-                          color: entry.value,
-                          margin: const EdgeInsets.only(right: 8),
-                        ),
-                        Text(entry.key),
-                      ],
-                    ),
-                  );
-                }).toList(),
-                onChanged: (String? newValue) {
-                  setState(() {
-                    _selectedColor = newValue!;
-                  });
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Image Picker Section
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Gambar',
-                        style: TextStyle(
-                            fontSize: 16, fontWeight: FontWeight.bold),
+      body: Column(
+        children: [
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Form(
+                key: _formKey,
+                child: ListView(
+                  children: [
+                    // Title Field
+                    TextFormField(
+                      controller: _titleController,
+                      decoration: const InputDecoration(
+                        labelText: 'Judul *',
+                        border: OutlineInputBorder(),
+                        hintText: 'Masukkan judul catatan',
                       ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          ElevatedButton.icon(
-                            icon: const Icon(Icons.photo_library),
-                            label: const Text('Pilih dari Gallery'),
-                            onPressed: _pickImage,
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Description Field with Formatting Toolbar
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // Formatting Toolbar
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: [
+                              const Text(
+                                'Format: ',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              _buildFormatButton(
+                                icon: Icons.check_box_outline_blank,
+                                tooltip: 'Tambah Checklist',
+                                onPressed: () => _addChecklistItem(false),
+                              ),
+                              const SizedBox(width: 4),
+                              _buildFormatButton(
+                                icon: Icons.check_box,
+                                tooltip: 'Tambah Checklist Tercentang',
+                                onPressed: () => _addChecklistItem(true),
+                              ),
+                              const SizedBox(width: 4),
+                              _buildFormatButton(
+                                icon: Icons.format_list_numbered,
+                                tooltip: 'Tambah Numbered List',
+                                onPressed: _addNumberedItem,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildFormatButton(
+                                icon: Icons.toggle_on,
+                                tooltip: 'Toggle Checklist',
+                                onPressed: _toggleChecklistItem,
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 16),
-                          if (_imagePath != null)
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                        ),
+                        // Description TextFormField
+                        TextFormField(
+                          controller: _descriptionController,
+                          decoration: const InputDecoration(
+                            labelText: 'Deskripsi *',
+                            border: OutlineInputBorder(),
+                            hintText:
+                                'Masukkan deskripsi catatan\n\nContoh penggunaan:\n☐ Item checklist\n☑️ Item selesai\n1. Item bernomor\n2. Item kedua\n\nTekan Enter pada item numbered/checklist untuk melanjutkan otomatis!',
+                            alignLabelWithHint: true,
+                          ),
+                          maxLines: 8,
+                          onChanged: _handleTextChange,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Label Selection
+                    DropdownButtonFormField<String>(
+                      value: _selectedLabel,
+                      decoration: const InputDecoration(
+                        labelText: 'Label',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _labels.map((String label) {
+                        return DropdownMenuItem<String>(
+                          value: label,
+                          child: Text(label),
+                        );
+                      }).toList(),
+                      onChanged: (String? newValue) {
+                        setState(() {
+                          _selectedLabel = newValue!;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Color Selection
+                    DropdownButtonFormField<String>(
+                      value: _selectedColor,
+                      decoration: const InputDecoration(
+                        labelText: 'Warna',
+                        border: OutlineInputBorder(),
+                      ),
+                      items: _colors.entries.map((entry) {
+                        return DropdownMenuItem<String>(
+                          value: entry.key,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 20,
+                                height: 20,
+                                color: entry.value,
+                                margin: const EdgeInsets.only(right: 8),
+                              ),
+                              Text(entry.key),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                      onChanged: (String? newValue) {
+                        setState(() {
+                          _selectedColor = newValue!;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Image Picker Section
+                    if (_imagePath != null) ...[
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 children: [
-                                  Text(
-                                    'Gambar dipilih',
+                                  const Icon(Icons.image, size: 20),
+                                  const SizedBox(width: 8),
+                                  const Text(
+                                    'Gambar',
                                     style: TextStyle(
-                                      color: Colors.green[700],
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold),
                                   ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade50,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border:
+                                      Border.all(color: Colors.grey.shade200),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.check_circle,
+                                        color: Colors.green, size: 20),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        _imagePath!.split('/').last,
+                                        style: const TextStyle(fontSize: 14),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete,
+                                          color: Colors.red),
+                                      onPressed: _removeImage,
+                                      tooltip: 'Hapus Gambar',
+                                      padding: EdgeInsets.zero,
+                                      constraints: const BoxConstraints(),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
+                    // Add Image Button (only show if no image selected)
+                    if (_imagePath == null)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16.0),
+                          child: InkWell(
+                            onTap: _pickImage,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.grey.shade200),
+                              ),
+                              child: const Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.add_photo_alternate,
+                                      color: Colors.grey),
+                                  SizedBox(width: 8),
                                   Text(
-                                    _imagePath!.split('/').last,
-                                    style: const TextStyle(
-                                        fontSize: 12, color: Colors.grey),
-                                    overflow: TextOverflow.ellipsis,
+                                    'Tambah Gambar',
+                                    style: TextStyle(
+                                      color: Colors.grey,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
-                        ],
-                      ),
-                      if (_imagePath != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8.0),
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton.icon(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              label: const Text('Hapus Gambar',
-                                  style: TextStyle(color: Colors.red)),
-                              onPressed: _removeImage,
-                            ),
                           ),
                         ),
-                    ],
-                  ),
+                      ),
+
+                    const SizedBox(height: 24),
+
+                    // Save Button
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _saveNote,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.blue,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+                        child: Text(
+                          isEditing ? 'UPDATE CATATAN' : 'SIMPAN CATATAN',
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-
-              const SizedBox(height: 32),
-
-              // Save Button
-              ElevatedButton(
-                onPressed: _saveNote,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                ),
-                child: Text(
-                  isEditing ? 'UPDATE CATATAN' : 'SIMPAN CATATAN',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

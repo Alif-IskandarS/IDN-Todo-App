@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:todo_app/screens/settings_screen.dart';
+import 'package:todo_app/screens/category_screen.dart';
+import 'package:todo_app/screens/complete_screen.dart';
 import '../models/note.dart';
 import '../database/database_helper.dart';
 import '../widgets/note_list.dart';
@@ -34,16 +37,18 @@ class _HomeScreenState extends State<HomeScreen> {
       // Debug: Print database info sebelum load
       await _databaseHelper.printDatabaseInfo();
 
-      final notes = await _databaseHelper.getNotes();
+      final allNotes = await _databaseHelper.getNotes();
+      final incompleteNotes =
+          allNotes.where((note) => !note.isCompleted).toList();
 
       setState(() {
-        _notes = notes;
+        _notes = incompleteNotes;
         _isLoading = false;
       });
 
-      print('✅ Successfully loaded ${notes.length} notes');
+      print('✅ Successfully loaded ${incompleteNotes.length} incomplete notes');
       print(
-          '📋 Notes loaded: ${notes.map((n) => '${n.id}: ${n.title}').toList()}');
+          '📋 Notes loaded: ${incompleteNotes.map((n) => '${n.id}: ${n.title}').toList()}');
     } catch (e) {
       print('❌ Error loading notes: $e');
       setState(() {
@@ -197,9 +202,15 @@ class _HomeScreenState extends State<HomeScreen> {
       await _databaseHelper.updateNote(updatedNote);
 
       setState(() {
-        final index = _notes.indexWhere((n) => n.id == note.id);
-        if (index != -1) {
-          _notes[index] = updatedNote;
+        if (isCompleted) {
+          // Remove from list since completed notes should not be shown on home screen
+          _notes.removeWhere((n) => n.id == note.id);
+        } else {
+          // Update the note in the list
+          final index = _notes.indexWhere((n) => n.id == note.id);
+          if (index != -1) {
+            _notes[index] = updatedNote;
+          }
         }
       });
     } catch (e) {
@@ -391,128 +402,417 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _onItemTapped(int index) {
+    // Handle navigation based on index
+    switch (index) {
+      case 0:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const HomeScreen(),
+          ),
+        );
+        break;
+      case 1:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const CategoriesScreen(),
+          ),
+        );
+        break;
+      case 2:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const CompleteScreen(),
+          ),
+        );
+        break;
+      case 3:
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => const SettingsScreen(),
+          ),
+        );
+        break;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    // Filter notes untuk prioritas dan non-prioritas
+    final priorityNotes =
+        _notes.where((note) => note.label == 'Prioritas').toList();
+    final otherNotes =
+        _notes.where((note) => note.label != 'Prioritas').toList();
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Aplikasi Catatan Saya',
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-        elevation: 2,
-        toolbarHeight: 60,
-        actions: [
-          if (_notes.isNotEmpty)
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert, size: 28),
-              iconSize: 28,
-              onSelected: (value) {
-                switch (value) {
-                  case 'delete_all':
-                    _showDeleteAllConfirmation();
-                    break;
-                  case 'delete_completed':
-                    _deleteCompletedNotes();
-                    break;
-                }
-              },
-              itemBuilder: (BuildContext context) => [
-                const PopupMenuItem<String>(
-                  value: 'delete_completed',
-                  height: 50,
-                  child: Row(
-                    children: [
-                      Icon(Icons.check_circle_outline,
-                          color: Colors.orange, size: 24),
-                      SizedBox(width: 12),
-                      Text(
-                        'Hapus yang Selesai',
-                        style: TextStyle(fontSize: 16),
-                      ),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem<String>(
-                  value: 'delete_all',
-                  height: 50,
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete_sweep, color: Colors.red, size: 24),
-                      SizedBox(width: 12),
-                      Text(
-                        'Hapus Semua',
-                        style: TextStyle(fontSize: 16),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+        backgroundColor: const Color(0xFFF8FBFB),
+        resizeToAvoidBottomInset: false,
+        appBar: AppBar(
+          leading: const Icon(Icons.note_alt, color: Colors.blue, size: 28),
+          title: const Text(
+            'IDN Todo App',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
             ),
-          IconButton(
-            icon: const Icon(Icons.refresh, size: 28),
-            iconSize: 28,
-            onPressed: _loadNotes,
-            tooltip: 'Refresh',
           ),
-        ],
-      ),
-      body: _isLoading
-          ? const LoadingIndicator()
-          : _notes.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.note_add, size: 80, color: Colors.grey),
-                      SizedBox(height: 24),
-                      Text(
-                        'Belum ada catatan',
+          backgroundColor: const Color(0xFFF8FBFB),
+          foregroundColor: Colors.black,
+          elevation: 0,
+          toolbarHeight: 60,
+          actions: [
+            if (_notes.isNotEmpty)
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, size: 28),
+                iconSize: 28,
+                onSelected: (value) {
+                  switch (value) {
+                    case 'delete_all':
+                      _showDeleteAllConfirmation();
+                      break;
+                    case 'delete_completed':
+                      _deleteCompletedNotes();
+                      break;
+                  }
+                },
+                itemBuilder: (BuildContext context) => [
+                  const PopupMenuItem<String>(
+                    value: 'delete_completed',
+                    height: 50,
+                    child: Row(
+                      children: [
+                        Icon(Icons.check_circle_outline,
+                            color: Colors.orange, size: 24),
+                        SizedBox(width: 12),
+                        Text(
+                          'Hapus yang Selesai',
+                          style: TextStyle(fontSize: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const PopupMenuItem<String>(
+                    value: 'delete_all',
+                    height: 50,
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_sweep, color: Colors.red, size: 24),
+                        SizedBox(width: 12),
+                        Text(
+                          'Hapus Semua',
+                          style: TextStyle(fontSize: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            IconButton(
+              icon: const Icon(Icons.refresh, size: 28),
+              iconSize: 28,
+              onPressed: _loadNotes,
+              tooltip: 'Refresh',
+            ),
+          ],
+        ),
+        body: _isLoading
+            ? const LoadingIndicator()
+            : Column(
+                children: [
+                  // Welcome Text below AppBar
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16.0, vertical: 8.0),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'Selamat Datang Di Aplikasi Catatan',
                         style: TextStyle(
-                          fontSize: 22,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.w500,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.black,
                         ),
                       ),
-                      SizedBox(height: 8),
-                      Text(
-                        'Tap tombol + untuk menambah catatan baru',
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.grey,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadNotes,
-                  child: NoteList(
-                    notes: _notes,
-                    onTap: _viewNote,
-                    onDelete: _deleteNote,
-                    onToggleComplete: _toggleComplete,
+                  Expanded(
+                    child: _notes.isEmpty
+                        ? Column(
+                            children: [
+                              // Priority Section always shown
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16.0, vertical: 8.0),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'Catatan Prioritas',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.blue,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                height: 180,
+                                child: Center(
+                                  child: Text(
+                                    'Belum ada catatan prioritas',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Center(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Padding(
+                                        padding: EdgeInsets.symmetric(
+                                            horizontal: 16.0, vertical: 8.0),
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            'Daftar Catatan',
+                                            style: TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w600,
+                                              color: Colors.grey,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Icon(Icons.note_add,
+                                          size: 80, color: Colors.grey),
+                                      SizedBox(height: 24),
+                                      Text(
+                                        'Belum ada catatan',
+                                        style: TextStyle(
+                                          fontSize: 22,
+                                          color: Colors.grey,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      SizedBox(height: 8),
+                                      Text(
+                                        'Tap tombol + untuk menambah catatan baru',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : Column(
+                            children: [
+                              // Priority Section with fixed height
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16.0, vertical: 8.0),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'Catatan Prioritas',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.blue,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(
+                                height: 180,
+                                child: priorityNotes.isNotEmpty
+                                    ? ListView.builder(
+                                        scrollDirection: Axis.horizontal,
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 16.0),
+                                        itemCount: priorityNotes.length,
+                                        itemBuilder: (context, index) {
+                                          final note = priorityNotes[index];
+                                          return Container(
+                                            width: 250,
+                                            margin: const EdgeInsets.only(
+                                                right: 12),
+                                            child: Card(
+                                              elevation: 3,
+                                              child: InkWell(
+                                                onTap: () => _viewNote(note),
+                                                child: Padding(
+                                                  padding: const EdgeInsets.all(
+                                                      12.0),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          Expanded(
+                                                            child: Text(
+                                                              note.title,
+                                                              style:
+                                                                  const TextStyle(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                                fontSize: 14,
+                                                              ),
+                                                              maxLines: 1,
+                                                              overflow:
+                                                                  TextOverflow
+                                                                      .ellipsis,
+                                                            ),
+                                                          ),
+                                                          Container(
+                                                            padding:
+                                                                const EdgeInsets
+                                                                    .symmetric(
+                                                                    horizontal:
+                                                                        6,
+                                                                    vertical:
+                                                                        2),
+                                                            decoration:
+                                                                BoxDecoration(
+                                                              color:
+                                                                  Colors.blue,
+                                                              borderRadius:
+                                                                  BorderRadius
+                                                                      .circular(
+                                                                          8),
+                                                            ),
+                                                            child: const Text(
+                                                              'Prioritas',
+                                                              style: TextStyle(
+                                                                color: Colors
+                                                                    .white,
+                                                                fontSize: 10,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .bold,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      const SizedBox(height: 4),
+                                                      Expanded(
+                                                        child: Text(
+                                                          note.description,
+                                                          style:
+                                                              const TextStyle(
+                                                            fontSize: 12,
+                                                            color: Colors.grey,
+                                                          ),
+                                                          maxLines: 4,
+                                                          overflow: TextOverflow
+                                                              .ellipsis,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                      )
+                                    : Center(
+                                        child: Text(
+                                          'Belum ada catatan prioritas',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            color: Colors.grey,
+                                          ),
+                                        ),
+                                      ),
+                              ),
+
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 16.0, vertical: 8.0),
+                                child: Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'Daftar Catatan',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: RefreshIndicator(
+                                  onRefresh: _loadNotes,
+                                  child: NoteList(
+                                    notes: otherNotes,
+                                    onTap: _viewNote,
+                                    onDelete: _deleteNote,
+                                    onToggleComplete: _toggleComplete,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                   ),
-                ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addNote,
-        backgroundColor: Colors.blue,
-        foregroundColor: Colors.white,
-        tooltip: 'Tambah Catatan',
-        icon: const Icon(Icons.add, size: 28),
-        label: const Text(
-          'Tambah',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
+                ],
+              ),
+        bottomNavigationBar: BottomAppBar(
+          shape: const CircularNotchedRectangle(),
+          notchMargin: 8.0,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: <Widget>[
+              IconButton(
+                icon: const Icon(Icons.home),
+                onPressed: () => _onItemTapped(0),
+                tooltip: 'Home',
+                color: Colors.blue,
+              ),
+              IconButton(
+                icon: const Icon(Icons.folder),
+                onPressed: () => _onItemTapped(1),
+                tooltip: 'Categories',
+              ),
+              const SizedBox(width: 48), // Space for the FAB
+              IconButton(
+                icon: const Icon(Icons.check_circle),
+                onPressed: () => _onItemTapped(2),
+                tooltip: 'Completed',
+              ),
+              IconButton(
+                icon: const Icon(Icons.settings),
+                onPressed: () => _onItemTapped(3),
+                tooltip: 'Settings',
+              ),
+            ],
           ),
         ),
-        elevation: 4,
-      ),
-    );
+        floatingActionButton: FloatingActionButton(
+          onPressed: _addNote,
+          backgroundColor: Colors.blue,
+          foregroundColor: Colors.white,
+          tooltip: 'Tambah Catatan',
+          elevation: 4,
+          child: const Icon(Icons.add),
+        ),
+        floatingActionButtonLocation:
+            FloatingActionButtonLocation.centerDocked);
   }
 }
